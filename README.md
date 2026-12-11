@@ -1,4 +1,4 @@
-arre yarr bc mc tc # 🍔 Recipe Finder — Full Stack Application
+ 🍔 Recipe Finder — Full Stack Application
 
 An AI-powered Recipe Finder platform that helps users discover popular food recipes from around the world, explore YouTube cooking videos, and order food from nearby restaurants.
 
