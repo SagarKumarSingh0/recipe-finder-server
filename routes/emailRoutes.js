@@ -14,6 +14,47 @@ const transporter = nodemailer.createTransport({
   },
 });
 
+router.post("/forgot-password", async (req, res) => {
+  const { email } = req.body;
+  const otp = Math.floor(1000 + Math.random() * 9000).toString();
+
+  try {
+    // Email bhejo
+    await transporter.sendMail({
+      from: `"Recipe Finder" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: "Reset Your Password - Recipe Finder",
+      html: `<h2>Password Reset Request</h2><p>Your OTP to reset password is: <strong style="font-size:24px; color: #FF6B35;">${otp}</strong></p>`,
+    });
+
+    // OTP save karo (5 min ke liye)
+    otpStore.set(email, { otp, expiresAt: Date.now() + 5 * 60 * 1000 });
+    res.json({ success: true, message: "OTP sent to your email!" });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Failed to send OTP" });
+  }
+});
+
+// Naya Route 2: OTP verify karke naya password set karo
+router.post("/reset-password", (req, res) => {
+  const { email, otp, newPassword } = req.body;
+  const record = otpStore.get(email);
+
+  if (!record) {
+    return res.status(400).json({ success: false, message: "No OTP requested" });
+  }
+  if (Date.now() > record.expiresAt) {
+    return res.status(400).json({ success: false, message: "OTP expired" });
+  }
+  if (record.otp !== otp) {
+    return res.status(400).json({ success: false, message: "Invalid OTP" });
+  }
+
+  // OTP sahi hai, ab database mein password update karo
+  // Abhi ke liye hum demo kar rahe hain. Real app mein yahan User model se update karenge.
+  otpStore.delete(email);
+  res.json({ success: true, message: "Password reset successful!" });
+});
 // OTP Send Route
 router.post("/send-otp", async (req, res) => {
   const { email } = req.body;
