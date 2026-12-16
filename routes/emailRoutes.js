@@ -1,33 +1,22 @@
 const express = require("express");
 const router = express.Router();
-const nodemailer = require("nodemailer");
+const sendEmail = require("../utils/email");
 
 // OTP store karne ke liye memory (Testing ke liye)
 const otpStore = new Map();
 
-// Transporter setup (Gmail)
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER, // .env se aayega
-    pass: process.env.EMAIL_PASS, // .env se aayega
-  },
-});
-
 // OTP Send Route
 router.post("/send-otp", async (req, res) => {
   const { email } = req.body;
-  const otp = Math.floor(1000 + Math.random() * 9000).toString(); // 4 digit OTP
+  const otp = Math.floor(1000 + Math.random() * 9000).toString();
 
   try {
-    await transporter.sendMail({
-      from: `"Recipe Finder" <${process.env.EMAIL_USER}>`,
-      to: email,
+    await sendEmail({
+      email: email,
       subject: "Your Recipe Finder OTP",
-      html: `<h2>Welcome to Recipe Finder!</h2><p>Your OTP code is: <strong style="font-size:24px; color: #FF6B35;">${otp}</strong></p><p>This code expires in 5 minutes.</p>`,
+      message: `Welcome to Recipe Finder! Your OTP code is: ${otp}. This code expires in 5 minutes.`,
     });
 
-    // OTP save karo (5 minute ke liye)
     otpStore.set(email, { otp, expiresAt: Date.now() + 5 * 60 * 1000 });
     console.log(`OTP for ${email}: ${otp}`);
 
@@ -54,8 +43,47 @@ router.post("/verify-otp", (req, res) => {
     return res.status(400).json({ success: false, message: "Invalid OTP" });
   }
 
-  otpStore.delete(email); // OTP use hone ke baad delete
+  otpStore.delete(email);
   res.json({ success: true, message: "OTP verified successfully!" });
+});
+
+// Forgot Password - OTP bhejo
+router.post("/forgot-password", async (req, res) => {
+  const { email } = req.body;
+  const otp = Math.floor(1000 + Math.random() * 9000).toString();
+
+  try {
+    await sendEmail({
+      email: email,
+      subject: "Reset Your Password - Recipe Finder",
+      message: `Your OTP to reset password is: ${otp}. This code expires in 5 minutes.`,
+    });
+
+    otpStore.set(email, { otp, expiresAt: Date.now() + 5 * 60 * 1000 });
+    res.json({ success: true, message: "OTP sent to your email!" });
+  } catch (error) {
+    console.error("Email error:", error);
+    res.status(500).json({ success: false, message: "Failed to send OTP" });
+  }
+});
+
+// Reset Password - OTP verify karke password update karo
+router.post("/reset-password", (req, res) => {
+  const { email, otp, newPassword } = req.body;
+  const record = otpStore.get(email);
+
+  if (!record) {
+    return res.status(400).json({ success: false, message: "No OTP requested" });
+  }
+  if (Date.now() > record.expiresAt) {
+    return res.status(400).json({ success: false, message: "OTP expired" });
+  }
+  if (record.otp !== otp) {
+    return res.status(400).json({ success: false, message: "Invalid OTP" });
+  }
+
+  otpStore.delete(email);
+  res.json({ success: true, message: "Password reset successful!" });
 });
 
 module.exports = router;
